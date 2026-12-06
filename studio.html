@@ -49,7 +49,6 @@
     <div class="notice">Les changements sont visibles ici immédiatement. L'enregistrement met à jour l'état Supabase utilisé par ton overlay PRISM.</div>
   </aside>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const SB_URL='https://flgcijgbgplfkuifsyby.supabase.co';
 const SB_KEY='sb_publishable_JB64N9CIznIsrkxfu_7foA_GwtE5H5j';
@@ -87,7 +86,7 @@ function renderCanvas(){
    if(item.type==='image'&&item.src){const img=document.createElement('img');img.src=item.src;img.alt=item.name||'Image';img.draggable=false;img.style.objectFit=item.fit||'contain';el.appendChild(img);}
    else if(item.type==='video'&&item.src){const video=document.createElement('video');video.src=item.src;video.autoplay=true;video.muted=true;video.loop=item.loop!==false;video.playsInline=true;video.controls=false;video.style.objectFit=item.fit||'cover';video.play().catch(()=>{});el.appendChild(video);}
    else if(item.type==='clock'||item.type==='countdown'){const value=document.createElement('span');value.className='dynamic-value';value.textContent=dynamicWidgetText(item);el.appendChild(value);}
-   else if(item.type==='progress'){const wrap=document.createElement('div');wrap.className='canvas-progress';const label=document.createElement('div');label.textContent=(item.label||'Progression')+' · '+(Number(item.value)||0)+'/'+(Number(item.max)||100);const track=document.createElement('div');track.className='canvas-progress-track';const fill=document.createElement('div');fill.className='canvas-progress-fill';fill.style.width=Math.max(0,Math.min(100,(Number(item.value)||0)/(Number(item.max)||100)*100))+'%';fill.style.background=item.fillColor||'#75e2c0';track.appendChild(fill);wrap.append(label,track);el.appendChild(wrap);}
+   else if(item.type==='progress'){const wrap=document.createElement('div');wrap.className='canvas-progress';const label=document.createElement('div');label.className='canvas-progress-label';label.textContent=(item.label||'Progression')+' · '+(Number(item.value)||0)+'/'+(Number(item.max)||100);const track=document.createElement('div');track.className='canvas-progress-track';const fill=document.createElement('div');fill.className='canvas-progress-fill';fill.style.width=Math.max(0,Math.min(100,(Number(item.value)||0)/(Number(item.max)||100)*100))+'%';fill.style.background=item.fillColor||'#75e2c0';track.appendChild(fill);wrap.append(label,track);el.appendChild(wrap);}
    else if(item.type==='shape'){const shape=document.createElement('div');shape.className='canvas-shape';shape.style.background=item.bg||'#82baff';shape.style.border=(Number(item.borderWidth)||0)+'px solid '+(item.borderColor||'transparent');shape.style.borderRadius=item.shapeKind==='circle'?'50%':item.shapeKind==='line'?'99px':(Number(item.radius)||0)+'px';if(item.shapeKind==='line')shape.style.height='12%';el.appendChild(shape);el.style.background='transparent';el.style.border='0';}
    else{el.textContent=item.text||'Ton texte';}
    if(item.locked){el.style.cursor='not-allowed';el.style.borderStyle='dashed';}else el.addEventListener('pointerdown',e=>startDrag(e,item.id,true));
@@ -134,6 +133,21 @@ function render(){
   renderProperties();
   updateHistoryButtons();
 }
+function refreshDynamicPreviews(){
+ const stage=$('stage');if(!stage)return;
+ stage.querySelectorAll('[data-custom]').forEach(el=>{
+  const item=customItem(el.dataset.custom);if(!item)return;
+  const value=el.querySelector('.dynamic-value');
+  if(value&&(item.type==='clock'||item.type==='countdown'))value.textContent=dynamicWidgetText(item);
+  if(item.type==='progress'){
+   const label=el.querySelector('.canvas-progress-label');
+   const fill=el.querySelector('.canvas-progress-fill');
+   const current=Number(item.value)||0,max=Math.max(1,Number(item.max)||100);
+   if(label)label.textContent=(item.label||'Progression')+' · '+current+'/'+max;
+   if(fill)fill.style.width=Math.max(0,Math.min(100,current/max*100))+'%';
+  }
+ });
+}
 function bindProperties(){
  $('propertyFields').querySelectorAll('[data-prop]').forEach(input=>input.addEventListener('input',()=>{pushHistory();const k=input.dataset.prop;const v=input.type==='checkbox'?input.checked:(input.type==='number'?Number(input.value):input.value);if(selectedCustom){const it=customItem(selected);if(!it)return;it[k]=v;}else if(k==='content'){const key={text:'message',goal:'title',follower:'follower',ticker:'ticker',alert:'alertName'}[selected];if(key)state[key]=v;}else if(k==='goalCurrent')state.current=Math.max(0,v);else if(k==='goalTarget')state.target=Math.max(1,v);else{sceneDesign()[selected][k]=v;if(k==='visible'){if(!state.widgets)state.widgets={};state.widgets[selected]=v;const flag={text:'showText',goal:'showGoal',follower:'showFollower',ticker:'showTicker'}[selected];if(flag)state[flag]=v;}}markDirty(false);renderCanvas();renderList();}));
 }
@@ -152,8 +166,20 @@ function deleteSelected(){if(selectedCustom){pushHistory();sceneDesign().customW
 function duplicateSelected(){if(!selectedCustom){const d=designFor(selected);pushHistory();const id='custom-'+Date.now().toString(36);customItems().push({id,type:'text',name:'Copie de '+META[selected].label,text:stageText(selected).replace(/<[^>]*>/g,''),x:Math.min(85,d.x+3),y:Math.min(85,d.y+3),w:d.w,h:d.h,fontSize:d.fontSize,opacity:d.opacity,bg:d.bg,color:d.color,radius:d.radius,borderColor:d.borderColor,borderWidth:d.borderWidth,fontFamily:d.fontFamily,visible:true,locked:false,zIndex:customItems().length+1});selected=id;selectedCustom=true;}else{const src=customItem(selected);pushHistory();const copy=JSON.parse(JSON.stringify(src));copy.id='custom-'+Date.now().toString(36);copy.name='Copie de '+(src.name||'élément');copy.x=Math.min(90,src.x+3);copy.y=Math.min(90,src.y+3);copy.locked=false;customItems().push(copy);selected=copy.id;}render();markDirty(false)}
 function setWidgetVisible(v){if(selectedCustom){const it=customItem(selected);if(it)it.visible=v;}else{sceneDesign()[selected].visible=v;if(!state.widgets)state.widgets={};state.widgets[selected]=v;const flag={text:'showText',goal:'showGoal',follower:'showFollower',ticker:'showTicker'}[selected];if(flag)state[flag]=v;}markDirty();render()}
 function moveLayer(dir){if(!selectedCustom)return;const it=customItem(selected);if(!it)return;pushHistory();it.zIndex=Math.max(1,Number(it.zIndex||1)+dir);markDirty();render()}
+async function loadSupabaseSdk(){
+ if(window.supabase?.createClient)return;
+ await new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
+  script.onload=resolve;
+  script.onerror=()=>reject(new Error('Bibliothèque Supabase inaccessible. Vérifie la connexion au CDN.'));
+  document.head.appendChild(script);
+  setTimeout(()=>reject(new Error('Délai dépassé pendant le chargement de Supabase.')),12000);
+ });
+ if(!window.supabase?.createClient)throw new Error('Bibliothèque Supabase non disponible.');
+}
 async function init(){
- try{client=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});const {data}=await client.auth.getSession();user=data.session?.user||null;if(!user){setStatus('Connexion requise','err');$('propertyFields').innerHTML='<div class="empty">Connecte-toi d’abord au dashboard SCC, puis recharge SCC Studio.</div>';return;}
+ try{await loadSupabaseSdk();client=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});const {data}=await client.auth.getSession();user=data.session?.user||null;if(!user){setStatus('Connexion requise','err');$('propertyFields').innerHTML='<div class="empty">Connecte-toi d’abord au dashboard SCC, puis recharge SCC Studio.</div>';return;}
  const {data:row,error}=await client.from('scc_state').select('state,owner_id').eq('id','main').maybeSingle();if(error)throw error;if(!row){setStatus('Aucune configuration trouvée','err');return;}if(row.owner_id!==user.id){setStatus('Compte non propriétaire','err');return;}
  state={...DEFAULTS,...(row.state||{})};scene=state.scene||'gameplay';if(!state.sceneDesigns)state.sceneDesigns={};sceneDesign();pushHistory();setStatus('Connecté · prêt','ok');render();$('saveBtn').onclick=save;
  }catch(e){setStatus('Erreur : '+(e.message||e),'err')}
@@ -174,7 +200,12 @@ $('toggleGrid').onclick=e=>{snap=!snap;const on=e.target.classList.toggle('activ
 $('undoBtn').onclick=()=>undoRedo(-1);$('redoBtn').onclick=()=>undoRedo(1);
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();undoRedo(e.shiftKey?1:-1)}else if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();undoRedo(1)}else if(e.key==='Delete'&&!['INPUT','TEXTAREA','SELECT'].includes(document.activeElement.tagName))deleteSelected()});
 try{const t=localStorage.getItem('scc-studio-theme');if(t){$('themeSelect').value=t;$('app').className='app'+(t!=='dark'?' theme-'+t:'')}}catch(_){}
-init();setInterval(refreshDynamicPreviews,1000);
+// Affiche immédiatement l'éditeur local, même pendant le chargement du compte.
+render();
+init();
+setInterval(refreshDynamicPreviews,1000);
+window.addEventListener('error',e=>setStatus('Erreur JavaScript : '+(e.message||'inconnue'),'err'));
+window.addEventListener('unhandledrejection',e=>setStatus('Erreur : '+(e.reason?.message||e.reason||'opération refusée'),'err'));
 </script>
 </body>
 </html>
