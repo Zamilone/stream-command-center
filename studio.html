@@ -49,7 +49,6 @@
     <div class="notice">Les changements sont visibles ici immédiatement. L'enregistrement met à jour l'état Supabase utilisé par ton overlay PRISM.</div>
   </aside>
 </div>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 const SB_URL='https://flgcijgbgplfkuifsyby.supabase.co';
 const SB_KEY='sb_publishable_JB64N9CIznIsrkxfu_7foA_GwtE5H5j';
@@ -167,8 +166,20 @@ function deleteSelected(){if(selectedCustom){pushHistory();sceneDesign().customW
 function duplicateSelected(){if(!selectedCustom){const d=designFor(selected);pushHistory();const id='custom-'+Date.now().toString(36);customItems().push({id,type:'text',name:'Copie de '+META[selected].label,text:stageText(selected).replace(/<[^>]*>/g,''),x:Math.min(85,d.x+3),y:Math.min(85,d.y+3),w:d.w,h:d.h,fontSize:d.fontSize,opacity:d.opacity,bg:d.bg,color:d.color,radius:d.radius,borderColor:d.borderColor,borderWidth:d.borderWidth,fontFamily:d.fontFamily,visible:true,locked:false,zIndex:customItems().length+1});selected=id;selectedCustom=true;}else{const src=customItem(selected);pushHistory();const copy=JSON.parse(JSON.stringify(src));copy.id='custom-'+Date.now().toString(36);copy.name='Copie de '+(src.name||'élément');copy.x=Math.min(90,src.x+3);copy.y=Math.min(90,src.y+3);copy.locked=false;customItems().push(copy);selected=copy.id;}render();markDirty(false)}
 function setWidgetVisible(v){if(selectedCustom){const it=customItem(selected);if(it)it.visible=v;}else{sceneDesign()[selected].visible=v;if(!state.widgets)state.widgets={};state.widgets[selected]=v;const flag={text:'showText',goal:'showGoal',follower:'showFollower',ticker:'showTicker'}[selected];if(flag)state[flag]=v;}markDirty();render()}
 function moveLayer(dir){if(!selectedCustom)return;const it=customItem(selected);if(!it)return;pushHistory();it.zIndex=Math.max(1,Number(it.zIndex||1)+dir);markDirty();render()}
+async function loadSupabaseSdk(){
+ if(window.supabase?.createClient)return;
+ await new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.src='https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js';
+  script.onload=resolve;
+  script.onerror=()=>reject(new Error('Bibliothèque Supabase inaccessible. Vérifie la connexion au CDN.'));
+  document.head.appendChild(script);
+  setTimeout(()=>reject(new Error('Délai dépassé pendant le chargement de Supabase.')),12000);
+ });
+ if(!window.supabase?.createClient)throw new Error('Bibliothèque Supabase non disponible.');
+}
 async function init(){
- try{client=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});const {data}=await client.auth.getSession();user=data.session?.user||null;if(!user){setStatus('Connexion requise','err');$('propertyFields').innerHTML='<div class="empty">Connecte-toi d’abord au dashboard SCC, puis recharge SCC Studio.</div>';return;}
+ try{await loadSupabaseSdk();client=window.supabase.createClient(SB_URL,SB_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:false}});const {data}=await client.auth.getSession();user=data.session?.user||null;if(!user){setStatus('Connexion requise','err');$('propertyFields').innerHTML='<div class="empty">Connecte-toi d’abord au dashboard SCC, puis recharge SCC Studio.</div>';return;}
  const {data:row,error}=await client.from('scc_state').select('state,owner_id').eq('id','main').maybeSingle();if(error)throw error;if(!row){setStatus('Aucune configuration trouvée','err');return;}if(row.owner_id!==user.id){setStatus('Compte non propriétaire','err');return;}
  state={...DEFAULTS,...(row.state||{})};scene=state.scene||'gameplay';if(!state.sceneDesigns)state.sceneDesigns={};sceneDesign();pushHistory();setStatus('Connecté · prêt','ok');render();$('saveBtn').onclick=save;
  }catch(e){setStatus('Erreur : '+(e.message||e),'err')}
