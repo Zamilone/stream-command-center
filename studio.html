@@ -125,6 +125,15 @@ function renderProperties(){
  let html=contentEditor(selected)+'<div class="divider"></div><label class="check"><input type="checkbox" data-prop="visible" '+(d.visible?'checked':'')+'> Widget visible dans cette scène</label><div class="two">'+field('Position X (%)','x',d.x,'number',0,100)+field('Position Y (%)','y',d.y,'number',0,100)+field('Largeur (%)','w',d.w,'number',3,100)+field('Hauteur (%)','h',d.h,'number',3,100)+'</div><div class="divider"></div><div class="section-title">APPARENCE</div><div class="two">'+field('Taille texte (vw)','fontSize',d.fontSize,'number',.5,5,.1)+field('Opacité (%)','opacity',d.opacity,'number',0,100)+field('Arrondi (px)','radius',d.radius,'number',0,60)+field('Bordure (px)','borderWidth',d.borderWidth,'number',0,8)+'</div>'+field('Couleur du texte','color',d.color,'color')+field('Fond','bg',d.bg,'color')+field('Couleur bordure','borderColor',d.borderColor,'color')+'<div class="field"><label>Police</label><select data-prop="fontFamily"><option '+(d.fontFamily==='Inter'?'selected':'')+'>Inter</option><option '+(d.fontFamily==='Arial'?'selected':'')+'>Arial</option><option '+(d.fontFamily==='Georgia'?'selected':'')+'>Georgia</option><option '+(d.fontFamily==='Verdana'?'selected':'')+'>Verdana</option><option '+(d.fontFamily==='monospace'?'selected':'')+'>monospace</option></select></div>';
  $('propertyFields').innerHTML=html;bindProperties();$('showWidget').disabled=d.visible;$('hideWidget').disabled=!d.visible;
 }
+function render(){
+  // Centralise le rafraîchissement de l'éditeur après chaque action.
+  // Garantit qu'une scène existe même si l'interface est utilisée avant le chargement distant.
+  sceneDesign();
+  renderCanvas();
+  renderList();
+  renderProperties();
+  updateHistoryButtons();
+}
 function bindProperties(){
  $('propertyFields').querySelectorAll('[data-prop]').forEach(input=>input.addEventListener('input',()=>{pushHistory();const k=input.dataset.prop;const v=input.type==='checkbox'?input.checked:(input.type==='number'?Number(input.value):input.value);if(selectedCustom){const it=customItem(selected);if(!it)return;it[k]=v;}else if(k==='content'){const key={text:'message',goal:'title',follower:'follower',ticker:'ticker',alert:'alertName'}[selected];if(key)state[key]=v;}else if(k==='goalCurrent')state.current=Math.max(0,v);else if(k==='goalTarget')state.target=Math.max(1,v);else{sceneDesign()[selected][k]=v;if(k==='visible'){if(!state.widgets)state.widgets={};state.widgets[selected]=v;const flag={text:'showText',goal:'showGoal',follower:'showFollower',ticker:'showTicker'}[selected];if(flag)state[flag]=v;}}markDirty(false);renderCanvas();renderList();}));
 }
