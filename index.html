@@ -249,11 +249,13 @@ function overlayDynamicText(item){
   if(item.type==='countdown'){const target=new Date(item.targetDate||Date.now()+3600000).getTime();let left=Math.max(0,target-Date.now());const days=Math.floor(left/86400000);left%=86400000;const hours=Math.floor(left/3600000);left%=3600000;const mins=Math.floor(left/60000);const secs=Math.floor((left%60000)/1000);return days>0?days+'j '+String(hours).padStart(2,'0')+':'+String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0'):String(hours).padStart(2,'0')+':'+String(mins).padStart(2,'0')+':'+String(secs).padStart(2,'0');}
   return item.text||'';
 }
+let customOverlaySignature='';
 function renderCustomOverlayWidgets(){
   const overlay=$('overlay');let layer=$('customOverlayLayer');
-  if(!layer){layer=document.createElement('div');layer.id='customOverlayLayer';layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden';overlay.appendChild(layer);}
-  layer.innerHTML='';
+  if(!layer){layer=document.createElement('div');layer.id='customOverlayLayer';layer.style.cssText='position:absolute;inset:0;pointer-events:none;overflow:hidden';overlay.appendChild(layer);customOverlaySignature='';}
   const items=(state.sceneDesigns&&state.sceneDesigns[state.scene]&&state.sceneDesigns[state.scene].customWidgets)||[];
+  const signature=JSON.stringify(items);if(signature===customOverlaySignature)return;customOverlaySignature=signature;
+  layer.innerHTML='';
   items.forEach(item=>{
     if(!item||item.visible===false)return;
     const el=document.createElement('div');el.className='scc-custom-widget';
